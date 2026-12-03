@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monopoly Game Continuation & Vault Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js for 3D/VR Preview -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        monoGold: '#D4AF37',
+                        monoGoldDark: '#997A15',
+                        monoGreen: '#00E676',
+                        monoDark: '#0B0F19',
+                        monoCard: '#151C2C',
+                        monoAccent: '#1E293B'
+                    },
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        serif: ['Cinzel', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Glassmorphism & Custom Effects */
+        .glass-panel {
+            background: rgba(21, 28, 44, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(212, 175, 55, 0.2);
+        }
+        .glass-panel-glow {
+            box-shadow: 0 0 25px rgba(212, 175, 55, 0.15);
+        }
+        .gold-gradient-text {
+            background: linear-gradient(135deg, #FFF099 0%, #D4AF37 50%, #997A15 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .green-gradient-text {
+            background: linear-gradient(135deg, #B9F6CA 0%, #00E676 50%, #00B0FF 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        /* Pulse Animation for Live Badges */
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.85; transform: scale(1.02); }
+        }
+        .pulse-live {
+            animation: pulse-subtle 3s infinite ease-in-out;
+        }
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0F19;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1E293B;
+            border-radius: 4px;
+            border: 1px solid rgba(212, 175, 55, 0.3);
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #D4AF37;
+        }
+    </style>
+</head>
+<body class="bg-monoDark text-slate-100 font-sans min-h-screen flex flex-col selection:bg-monoGold selection:text-monoDark">
+
+    <!-- TOP NAVIGATION BAR -->
+    <nav class="sticky top-0 z-40 w-full glass-panel border-b border-monoGold/20 px-4 lg:px-8 py-3">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <!-- Brand Logo -->
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="sfx.click(); window.scrollTo({top: 0, behavior: 'smooth'});">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-monoGold to-yellow-600 flex items-center justify-center shadow-lg shadow-monoGold/20">
+                    <i class="fa-solid font-bold text-monoDark text-xl fa-dice-d20"></i>
+                </div>
+                <div>
+                    <span class="font-serif font-extrabold text-xl tracking-wider gold-gradient-text block leading-none">MONOPOLY</span>
+                    <span class="text-[10px] tracking-widest text-slate-400 font-semibold uppercase">Continuation Vault</span>
+                </div>
+            </div>
+
+            <!-- Navigation Links (Desktop) -->
+            <div class="hidden md:flex items-center space-x-6 text-sm font-medium text-slate-300">
+                <a href="#bank-section" onclick="sfx.click()" class="hover:text-monoGold transition-colors flex items-center space-x-1.5">
+                    <i class="fa-solid fa-vault text-xs"></i>
+                    <span>Bank Records</span>
+                </a>
+                <a href="#ian-section" onclick="sfx.click()" class="hover:text-monoGold transition-colors flex items-center space-x-1.5">
+                    <i class="fa-solid fa-user-tie text-xs"></i>
+                    <span>Ian's Dossier</span>
+                </a>
+                <a href="#properties-section" onclick="sfx.click()" class="hover:text-monoGold transition-colors flex items-center space-x-1.5">
+                    <i class="fa-solid fa-city text-xs"></i>
+                    <span>Properties</span>
+                </a>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex items-center space-x-3">
+                <!-- AI Voice Narration Button -->
+                <button id="btn-narrate" onclick="toggleSpeech()" title="AI Voice Narration" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-monoGold border border-monoGold/30 transition-all active:scale-95 flex items-center space-x-2">
+                    <i id="voice-icon" class="fa-solid fa-volume-high text-sm"></i>
+                    <span class="text-xs font-semibold hidden sm:inline">AI Readout</span>
+                </button>
+
+                <!-- VR / 3D Mode Toggle -->
+                <button onclick="openVRModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs tracking-wide shadow-lg shadow-indigo-500/25 transition-all flex items-center space-x-2 active:scale-95">
+                    <i class="fa-solid fa-vr-cardboard text-sm"></i>
+                    <span>3D / VR Vault</span>
+                </button>
+
+                <!-- Quick Sound Effect Toggle -->
+                <button id="btn-sound-toggle" onclick="toggleMute()" title="Toggle Sound FX" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all">
+                    <i id="sound-icon" class="fa-solid fa-music text-sm text-monoGreen"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- HERO SECTION -->
+    <header class="relative py-12 px-4 lg:px-8 overflow-hidden border-b border-slate-800">
+        <!-- Background Glow Orbs -->
+        <div class="absolute -top-24 -left-24 w-96 h-96 bg-monoGold/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-monoGreen/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto">
+            <!-- Header Title Banner -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+                <div>
+                    <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-monoGold/10 border border-monoGold/30 text-monoGold text-xs font-semibold uppercase tracking-wider mb-3">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>Saved Game State • Ledger Session</span>
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-serif font-extrabold text-white tracking-tight">
+                        Monopoly Game <span class="gold-gradient-text">Continuation</span>
+                    </h1>
+                    <p class="text-slate-400 text-sm sm:text-base mt-2 max-w-2xl">
+                        Digitized continuation ledger reconstructed directly from handwritten session records. Tracks bank bill counts, player cash tallies, and property portfolios.
+                    </p>
+                </div>
+
+                <!-- Dice Roll Sound Trigger / Quick Actions -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <button onclick="rollDice()" class="px-4 py-2.5 rounded-xl bg-monoCard hover:bg-slate-800 border border-monoGold/40 text-monoGold font-semibold text-xs transition-all shadow-md flex items-center space-x-2 active:scale-95">
+                        <i class="fa-solid fa-dice text-base"></i>
+                        <span>Roll Sound FX</span>
+                    </button>
+                    <button onclick="resetToHandwrittenData()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs border border-slate-700 transition-all flex items-center space-x-2 active:scale-95">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>Reset Initial Notes</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- DASHBOARD METRICS SUMMARY CARDS -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                <!-- Card 1: Bank Total Money -->
+                <div class="glass-panel p-5 rounded-2xl relative overflow-hidden group hover:border-monoGold/50 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Bank Money</span>
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20">
+                            <i class="fa-solid fa-building-columns text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="text-3xl font-bold font-serif gold-gradient-text" id="stat-bank-total">$156,700</div>
+                        <div class="flex items-center justify-between mt-2 text-xs text-slate-400">
+                            <span>Total Bills: <strong class="text-slate-200" id="stat-bank-pcs">160 pcs</strong></span>
+                            <span class="text-monoGold font-mono">100% Cash</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Ian's Cash Total -->
+                <div class="glass-panel p-5 rounded-2xl relative overflow-hidden group hover:border-monoGreen/50 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ian's Liquid Cash</span>
+                        <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+                            <i class="fa-solid fa-money-bill-wave text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="text-3xl font-bold font-serif green-gradient-text" id="stat-ian-cash">$22,520</div>
+                        <div class="flex items-center justify-between mt-2 text-xs text-slate-400">
+                            <span>Cash Bills: <strong class="text-slate-200" id="stat-ian-pcs">66 pcs</strong></span>
+                            <span class="text-monoGreen font-mono">Liquid Assets</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3: Ian's Property Value -->
+                <div class="glass-panel p-5 rounded-2xl relative overflow-hidden group hover:border-blue-500/50 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ian's Property Equity</span>
+                        <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center border border-blue-500/20">
+                            <i class="fa-solid fa-house-flag text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="text-3xl font-bold font-serif text-blue-400" id="stat-ian-props">$10,350</div>
+                        <div class="flex items-center justify-between mt-2 text-xs text-slate-400">
+                            <span>Deeds Held: <strong class="text-slate-200" id="stat-ian-props-count">8 Titles</strong></span>
+                            <span class="text-blue-400 font-mono">Houses/Hotels</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 4: Ian's Net Worth -->
+                <div class="glass-panel p-5 rounded-2xl border-monoGold/40 glass-panel-glow relative overflow-hidden group hover:scale-[1.01] transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-monoGold">Ian's Total Net Worth</span>
+                        <div class="w-9 h-9 rounded-xl bg-monoGold text-monoDark font-bold flex items-center justify-center shadow-md shadow-monoGold/30">
+                            <i class="fa-solid fa-trophy text-sm"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="text-3xl font-bold font-serif gold-gradient-text pulse-live" id="stat-ian-networth">$32,870</div>
+                        <div class="flex items-center justify-between mt-2 text-xs text-slate-400">
+                            <span>Cash + Real Estate</span>
+                            <span class="text-monoGold font-bold">LEADER</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN DATA TABLES CONTAINER -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 lg:px-8 py-10 space-y-12">
+
+        <!-- SECTION 1: BANK INVENTORY TABLE -->
+        <section id="bank-section" class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-3">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-serif font-bold text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-vault text-monoGold text-lg"></i>
+                        <span>Total No. of Monopoly Table (Bank Cash Vault)</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Note 1: Initial bank cash tally calculated from handwritten paper records.</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="calculateBankTotals()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-monoGold text-xs font-medium border border-monoGold/30 transition-all flex items-center space-x-1.5">
+                        <i class="fa-solid fa-calculator"></i>
+                        <span>Recalculate Bank</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bank Bills Table -->
+            <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900/80 text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-800">
+                                <th class="p-4">Bill Denomination ($)</th>
+                                <th class="p-4">Operator</th>
+                                <th class="p-4">Pieces (Pcs)</th>
+                                <th class="p-4">Equal</th>
+                                <th class="p-4 text-right">Calculated Amount ($)</th>
+                                <th class="p-4 text-center">Quick Adjust</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bank-table-body" class="divide-y divide-slate-800/60 text-sm font-mono">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-900/90 text-white font-bold border-t-2 border-monoGold/40 text-base">
+                                <td colspan="2" class="p-4 font-serif">TOTAL BANK RESERVES</td>
+                                <td class="p-4 font-mono text-monoGold" id="bank-total-pcs">160 pcs</td>
+                                <td class="p-4">=></td>
+                                <td class="p-4 text-right font-serif gold-gradient-text text-xl" id="bank-total-amount">$156,700</td>
+                                <td class="p-4 text-center text-xs text-slate-400 font-sans">Total paper in bank</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: IAN'S RECORDS (CASH & PROPERTIES) -->
+        <section id="ian-section" class="space-y-8">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-3">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-serif font-bold text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-user-gear text-monoGreen text-lg"></i>
+                        <span>IAN Records (Player Ledger & Assets)</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Note 2: Hand-written player cash portfolio combined with title deed investments.</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="speakIanSummary()" class="px-3 py-1.5 rounded-lg bg-monoGreen/10 hover:bg-monoGreen/20 text-monoGreen text-xs font-semibold border border-monoGreen/30 transition-all flex items-center space-x-1.5">
+                        <i class="fa-solid fa-volume-high"></i>
+                        <span>Read Ian's Summary</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- GRID FOR IAN'S CASH AND PROPERTIES -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                
+                <!-- IAN CASH TABLE (5 Cols) -->
+                <div class="lg:col-span-5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-semibold text-slate-200 flex items-center space-x-2">
+                            <i class="fa-solid fa-money-bills text-monoGreen"></i>
+                            <span>Ian's Cash Breakdown</span>
+                        </h3>
+                        <span class="text-xs text-monoGreen bg-monoGreen/10 px-2 py-0.5 rounded border border-monoGreen/20 font-mono" id="ian-cash-badge">$22,520</span>
+                    </div>
+
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-lg">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm font-mono">
+                                <thead>
+                                    <tr class="bg-slate-900/80 text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-800">
+                                        <th class="p-3.5">Bill</th>
+                                        <th class="p-3.5 text-center">Pcs</th>
+                                        <th class="p-3.5 text-right">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ian-cash-table-body" class="divide-y divide-slate-800/60">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-slate-900/90 font-bold border-t border-slate-700 text-white">
+                                        <td class="p-3.5 font-serif text-slate-300">Total Cash</td>
+                                        <td class="p-3.5 text-center text-monoGreen" id="ian-total-pcs">66 pcs</td>
+                                        <td class="p-3.5 text-right green-gradient-text font-serif text-lg" id="ian-total-cash">$22,520</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- IAN PROPERTIES TABLE (7 Cols) -->
+                <div id="properties-section" class="lg:col-span-7 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-semibold text-slate-200 flex items-center space-x-2">
+                            <i class="fa-solid fa-city text-blue-400"></i>
+                            <span>Ian's Properties & Developments</span>
+                        </h3>
+                        <button onclick="openAddPropertyModal()" class="px-2.5 py-1 rounded bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 text-xs font-semibold border border-blue-500/30 transition-all flex items-center space-x-1">
+                            <i class="fa-solid fa-plus text-xs"></i>
+                            <span>Add Deed</span>
+                        </button>
+                    </div>
+
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-lg">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-900/80 text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-800">
+                                        <th class="p-3.5">Property Name</th>
+                                        <th class="p-3.5">Development</th>
+                                        <th class="p-3.5 text-right">Value ($)</th>
+                                        <th class="p-3.5 text-center">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ian-props-table-body" class="divide-y divide-slate-800/60 font-mono">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-slate-900/90 font-bold border-t border-slate-700 text-white">
+                                        <td colspan="2" class="p-3.5 font-serif text-slate-300">Total Property Value</td>
+                                        <td class="p-3.5 text-right text-blue-400 font-serif text-lg" id="ian-total-props-val">$10,350</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- GRAND TOTAL CALCULATION BOX (FROM HANDWRITTEN NOTE: 22,520 + 10,350 = 32,870) -->
+            <div class="glass-panel rounded-2xl p-6 border-monoGold/40 bg-gradient-to-r from-monoCard via-slate-900 to-monoCard flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl">
+                <div class="flex items-center space-x-4">
+                    <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-monoGold to-yellow-300 text-monoDark flex items-center justify-center font-bold text-2xl shadow-lg shadow-monoGold/20">
+                        <i class="fa-solid fa-calculator"></i>
+                    </div>
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-widest text-monoGold">Session Grand Re-Cap</span>
+                        <h4 class="text-xl font-serif font-bold text-white">Player Final Assets Tally</h4>
+                        <p class="text-xs text-slate-400 font-mono mt-0.5">Formula: Cash Subtotal + Property Portfolio Total</p>
+                    </div>
+                </div>
+
+                <!-- Equation Display -->
+                <div class="flex items-center space-x-3 text-lg sm:text-2xl font-mono font-bold">
+                    <span class="text-monoGreen" id="eq-cash">22,520</span>
+                    <span class="text-slate-500">+</span>
+                    <span class="text-blue-400" id="eq-props">10,350</span>
+                    <span class="text-monoGold">=</span>
+                    <div class="px-4 py-2 rounded-xl bg-monoGold/10 border border-monoGold/40 gold-gradient-text font-serif text-2xl sm:text-3xl shadow-inner" id="eq-grand-total">
+                        32,870
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="mt-auto border-t border-slate-800 bg-slate-950 py-8 px-4 lg:px-8 text-center text-xs text-slate-500 space-y-2">
+        <div class="flex items-center justify-center space-x-2">
+            <i class="fa-solid fa-dice text-monoGold"></i>
+            <span class="font-serif font-semibold text-slate-400">Monopoly Game State Archive</span>
+        </div>
+        <p>Interactive table generated from handwritten bank & player records. All audio synthesized natively using Web Audio & Web Speech APIs.</p>
+    </footer>
+
+    <!-- ADD PROPERTY MODAL -->
+    <div id="modal-add-prop" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-2xl p-6 border border-monoGold/30 space-y-5 shadow-2xl relative">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-serif font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-plus-circle text-monoGold"></i>
+                    <span>Add New Property Deed</span>
+                </h3>
+                <button onclick="closeAddPropertyModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form id="form-add-property" onsubmit="handleAddProperty(event)" class="space-y-4 text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Property Street Name</label>
+                    <input type="text" id="prop-name-input" required placeholder="e.g. Mayfair, Strand" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-monoGold">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Development Level</label>
+                        <select id="prop-type-input" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-monoGold">
+                            <option value="House">House</option>
+                            <option value="Hotel">Hotel</option>
+                            <option value="Unimproved">Unimproved</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Mortgage / Worth ($)</label>
+                        <input type="number" id="prop-val-input" required min="0" placeholder="1000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-monoGold">
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-2">
+                    <button type="button" onclick="closeAddPropertyModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-monoGold hover:bg-yellow-500 text-monoDark text-xs font-bold shadow-md shadow-monoGold/20">Add to Ian's Portfolio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3D / VR PREVIEW MODAL -->
+    <div id="modal-vr" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden flex-col">
+        <!-- VR Modal Header -->
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-monoDark/80">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-lg bg-purple-600/20 border border-purple-500/40 text-purple-400 flex items-center justify-center">
+                    <i class="fa-solid fa-vr-cardboard"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-serif font-bold text-white">Monopoly Vault 3D/VR Inspection</h3>
+                    <p class="text-xs text-slate-400">Interactive 3D preview of bank reserves & player property chips</p>
+                </div>
+            </div>
+            <button onclick="closeVRModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center space-x-1.5">
+                <i class="fa-solid fa-xmark"></i>
+                <span>Close 3D View</span>
+            </button>
+        </div>
+
+        <!-- 3D Canvas Canvas Container -->
+        <div class="relative flex-grow w-full bg-slate-950" id="three-container">
+            <div class="absolute top-4 left-4 z-10 glass-panel px-3.5 py-2 rounded-xl text-xs text-slate-300 space-y-1">
+                <div class="font-semibold text-monoGold"><i class="fa-solid fa-hand-pointer mr-1"></i> Controls:</div>
+                <div>Click + Drag to rotate table</div>
+                <div>Scroll to zoom vault</div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        /* ==========================================================================
+           1. INITIAL DATA STRUCTURES (EXACT RE-CREATION OF HANDWRITTEN NOTES)
+           ========================================================================== */
+
+        // Bank Cash Bills Note 1
+        const initialBankData = [
+            { denomination: 10, pcs: 20 },
+            { denomination: 50, pcs: 20 },
+            { denomination: 100, pcs: 20 },
+            { denomination: 200, pcs: 20 },
+            { denomination: 500, pcs: 29 },
+            { denomination: 1000, pcs: 30 },
+            { denomination: 5000, pcs: 21 }
+        ];
+
+        // Ian Cash Bills Note 2
+        const initialIanCashData = [
+            { denomination: 10, pcs: 12 },
+            { denomination: 50, pcs: 16 },
+            { denomination: 100, pcs: 12 },
+            { denomination: 200, pcs: 7 },
+            { denomination: 500, pcs: 8 },
+            { denomination: 1000, pcs: 10 },
+            { denomination: 5000, pcs: 1 }
+        ];
+
+        // Ian Properties Note 2
+        const initialIanProperties = [
+            { name: "Leicester Square", type: "Hotel", amount: 1300 },
+            { name: "Bow Street", type: "Hotel", amount: 900 },
+            { name: "Bond Street", type: "Hotel", amount: 1600 },
+            { name: "Oxford Street", type: "House", amount: 1500 },
+            { name: "The Angel Islington", type: "House", amount: 500 },
+            { name: "Coventry Street", type: "House", amount: 1300 },
+            { name: "Regent Street", type: "Hotel", amount: 1500 },
+            { name: "Park Lane", type: "House", amount: 1750 }
+        ];
+
+        // Active Application State
+        let bankState = JSON.parse(JSON.stringify(initialBankData));
+        let ianCashState = JSON.parse(JSON.stringify(initialIanCashData));
+        let ianPropsState = JSON.parse(JSON.stringify(initialIanProperties));
+        let isMuted = false;
+
+        /* ==========================================================================
+           2. WEB AUDIO API SYNTHESIZER (NO EXTERNAL MP3 DEPENDENCIES)
+           ========================================================================== */
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+            }
+
+            initCtx() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+            }
+
+            // Click Sound FX
+            click() {
+                if (isMuted) return;
+                this.initCtx();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(200, this.ctx.currentTime + 0.05);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.05);
+            }
+
+            // Cash Register Sound (Cha-Ching)
+            cashRegister() {
+                if (isMuted) return;
+                this.initCtx();
+                const now = this.ctx.currentTime;
+                
+                // High Bell 1
+                const osc1 = this.ctx.createOscillator();
+                const gain1 = this.ctx.createGain();
+                osc1.type = 'triangle';
+                osc1.frequency.setValueAtTime(1400, now);
+                gain1.gain.setValueAtTime(0.2, now);
+                gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc1.connect(gain1);
+                gain1.connect(this.ctx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.4);
+
+                // High Bell 2 (Harmony)
+                const osc2 = this.ctx.createOscillator();
+                const gain2 = this.ctx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(2200, now + 0.08);
+                gain2.gain.setValueAtTime(0.25, now + 0.08);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                osc2.connect(gain2);
+                gain2.connect(this.ctx.destination);
+                osc2.start(now + 0.08);
+                osc2.stop(now + 0.6);
+            }
+
+            // Dice Roll Sfx
+            diceRoll() {
+                if (isMuted) return;
+                this.initCtx();
+                for (let i = 0; i < 5; i++) {
+                    setTimeout(() => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(150 + Math.random() * 200, this.ctx.currentTime);
+                        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.04);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start();
+                        osc.stop(this.ctx.currentTime + 0.04);
+                    }, i * 60);
+                }
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('sound-icon');
+            if (isMuted) {
+                icon.className = 'fa-solid fa-volume-xmark text-sm text-rose-500';
+            } else {
+                icon.className = 'fa-solid fa-music text-sm text-monoGreen';
+                sfx.click();
+            }
+        }
+
+        function rollDice() {
+            sfx.diceRoll();
+        }
+
+        /* ==========================================================================
+           3. AI VOICE SYNTHESIZER (WEB SPEECH API)
+           ========================================================================== */
+        function toggleSpeech() {
+            if ('speechSynthesis' in window) {
+                if (window.speechSynthesis.speaking) {
+                    window.speechSynthesis.cancel();
+                    document.getElementById('voice-icon').className = 'fa-solid fa-volume-high text-sm';
+                    return;
+                }
+
+                sfx.click();
+                const bankTotal = document.getElementById('stat-bank-total').innerText;
+                const ianCash = document.getElementById('stat-ian-cash').innerText;
+                const ianProps = document.getElementById('stat-ian-props').innerText;
+                const ianNetWorth = document.getElementById('stat-ian-networth').innerText;
+
+                const textToSpeak = `Monopoly Continuation State Summary. The Bank vault currently holds ${bankTotal} across 160 bills. Player Ian has liquid cash of ${ianCash}, combined with property equity of ${ianProps}, giving Ian a total net worth of ${ianNetWorth}.`;
+
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                utterance.rate = 0.95;
+                utterance.pitch = 1.0;
+
+                utterance.onstart = () => {
+                    document.getElementById('voice-icon').className = 'fa-solid fa-waveform text-sm text-monoGreen animate-pulse';
+                };
+                utterance.onend = () => {
+                    document.getElementById('voice-icon').className = 'fa-solid fa-volume-high text-sm';
+                };
+
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert('Speech synthesis is not supported in this browser.');
+            }
+        }
+
+        function speakIanSummary() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const ianNetWorth = document.getElementById('stat-ian-networth').innerText;
+                const text = `Ian's records show cash assets of 22,520 dollars and property developments valued at 10,350 dollars. Total net worth is ${ianNetWorth}.`;
+                const utterance = new SpeechSynthesisUtterance(text);
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        /* ==========================================================================
+           4. RENDER & RECALCULATION FUNCTIONS
+           ========================================================================== */
+        
+        // Format Number with Commas
+        function formatNum(num) {
+            return num.toLocaleString('en-US');
+        }
+
+        // Render Bank Table
+        function renderBankTable() {
+            const tbody = document.getElementById('bank-table-body');
+            tbody.innerHTML = '';
+
+            let totalPcs = 0;
+            let totalAmount = 0;
+
+            bankState.forEach((item, index) => {
+                const amount = item.denomination * item.pcs;
+                totalPcs += item.pcs;
+                totalAmount += amount;
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-4 font-semibold text-slate-200">$${formatNum(item.denomination)}</td>
+                    <td class="p-4 text-slate-400">x</td>
+                    <td class="p-4">
+                        <input type="number" min="0" value="${item.pcs}" 
+                            onchange="updateBankPcs(${index}, this.value)"
+                            class="w-20 px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-monoGold font-mono focus:outline-none focus:border-monoGold">
+                    </td>
+                    <td class="p-4 text-slate-400">=</td>
+                    <td class="p-4 text-right font-bold text-white">$${formatNum(amount)}</td>
+                    <td class="p-4 text-center">
+                        <div class="inline-flex space-x-1">
+                            <button onclick="adjustBankPcs(${index}, 1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-monoGold text-xs border border-slate-700 font-bold">+</button>
+                            <button onclick="adjustBankPcs(${index}, -1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-rose-400 text-xs border border-slate-700 font-bold">-</button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Update Summaries
+            document.getElementById('bank-total-pcs').innerText = `${formatNum(totalPcs)} pcs`;
+            document.getElementById('bank-total-amount').innerText = `$${formatNum(totalAmount)}`;
+            document.getElementById('stat-bank-total').innerText = `$${formatNum(totalAmount)}`;
+            document.getElementById('stat-bank-pcs').innerText = `${formatNum(totalPcs)} pcs`;
+        }
+
+        function updateBankPcs(index, val) {
+            bankState[index].pcs = parseInt(val) || 0;
+            sfx.cashRegister();
+            renderBankTable();
+        }
+
+        function adjustBankPcs(index, delta) {
+            bankState[index].pcs = Math.max(0, bankState[index].pcs + delta);
+            sfx.click();
+            renderBankTable();
+        }
+
+        function calculateBankTotals() {
+            sfx.cashRegister();
+            renderBankTable();
+        }
+
+        // Render Ian Cash Table
+        function renderIanCashTable() {
+            const tbody = document.getElementById('ian-cash-table-body');
+            tbody.innerHTML = '';
+
+            let totalPcs = 0;
+            let totalCash = 0;
+
+            ianCashState.forEach((item, index) => {
+                const subtotal = item.denomination * item.pcs;
+                totalPcs += item.pcs;
+                totalCash += subtotal;
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3.5 text-slate-300 font-semibold">$${formatNum(item.denomination)}</td>
+                    <td class="p-3.5 text-center">
+                        <input type="number" min="0" value="${item.pcs}" 
+                            onchange="updateIanCashPcs(${index}, this.value)"
+                            class="w-16 text-center py-0.5 rounded bg-slate-900 border border-slate-700 text-monoGreen font-mono focus:outline-none focus:border-monoGreen">
+                    </td>
+                    <td class="p-3.5 text-right font-bold text-slate-100">$${formatNum(subtotal)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('ian-total-pcs').innerText = `${formatNum(totalPcs)} pcs`;
+            document.getElementById('ian-total-cash').innerText = `$${formatNum(totalCash)}`;
+            document.getElementById('stat-ian-cash').innerText = `$${formatNum(totalCash)}`;
+            document.getElementById('stat-ian-pcs').innerText = `${formatNum(totalPcs)} pcs`;
+            document.getElementById('ian-cash-badge').innerText = `$${formatNum(totalCash)}`;
+            document.getElementById('eq-cash').innerText = formatNum(totalCash);
+
+            updateGrandTotals();
+        }
+
+        function updateIanCashPcs(index, val) {
+            ianCashState[index].pcs = parseInt(val) || 0;
+            sfx.cashRegister();
+            renderIanCashTable();
+        }
+
+        // Render Ian Properties Table
+        function renderIanPropertiesTable() {
+            const tbody = document.getElementById('ian-props-table-body');
+            tbody.innerHTML = '';
+
+            let totalPropsVal = 0;
+
+            ianPropsState.forEach((prop, index) => {
+                totalPropsVal += prop.amount;
+
+                const badgeStyle = prop.type === 'Hotel' 
+                    ? 'bg-rose-500/10 text-rose-400 border-rose-500/30' 
+                    : prop.type === 'House' 
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' 
+                        : 'bg-slate-700/30 text-slate-400 border-slate-600';
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3.5 font-sans font-semibold text-slate-200">${prop.name}</td>
+                    <td class="p-3.5">
+                        <span class="px-2 py-0.5 rounded text-xs border ${badgeStyle}">${prop.type}</span>
+                    </td>
+                    <td class="p-3.5 text-right font-bold text-white">$${formatNum(prop.amount)}</td>
+                    <td class="p-3.5 text-center">
+                        <button onclick="removeProperty(${index})" class="text-slate-500 hover:text-rose-400 text-xs transition-colors">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('ian-total-props-val').innerText = `$${formatNum(totalPropsVal)}`;
+            document.getElementById('stat-ian-props').innerText = `$${formatNum(totalPropsVal)}`;
+            document.getElementById('stat-ian-props-count').innerText = `${ianPropsState.length} Titles`;
+            document.getElementById('eq-props').innerText = formatNum(totalPropsVal);
+
+            updateGrandTotals();
+        }
+
+        function updateGrandTotals() {
+            const cashTotal = ianCashState.reduce((acc, curr) => acc + (curr.denomination * curr.pcs), 0);
+            const propsTotal = ianPropsState.reduce((acc, curr) => acc + curr.amount, 0);
+            const grandTotal = cashTotal + propsTotal;
+
+            document.getElementById('stat-ian-networth').innerText = `$${formatNum(grandTotal)}`;
+            document.getElementById('eq-grand-total').innerText = formatNum(grandTotal);
+        }
+
+        function resetToHandwrittenData() {
+            sfx.click();
+            bankState = JSON.parse(JSON.stringify(initialBankData));
+            ianCashState = JSON.parse(JSON.stringify(initialIanCashData));
+            ianPropsState = JSON.parse(JSON.stringify(initialIanProperties));
+
+            renderBankTable();
+            renderIanCashTable();
+            renderIanPropertiesTable();
+        }
+
+        /* Modal Handlers */
+        function openAddPropertyModal() {
+            sfx.click();
+            document.getElementById('modal-add-prop').classList.remove('hidden');
+            document.getElementById('modal-add-prop').classList.add('flex');
+        }
+
+        function closeAddPropertyModal() {
+            sfx.click();
+            document.getElementById('modal-add-prop').classList.add('hidden');
+            document.getElementById('modal-add-prop').classList.remove('flex');
+        }
+
+        function handleAddProperty(e) {
+            e.preventDefault();
+            const name = document.getElementById('prop-name-input').value;
+            const type = document.getElementById('prop-type-input').value;
+            const amount = parseInt(document.getElementById('prop-val-input').value) || 0;
+
+            if (name && amount >= 0) {
+                ianPropsState.push({ name, type, amount });
+                sfx.cashRegister();
+                renderIanPropertiesTable();
+                closeAddPropertyModal();
+                document.getElementById('form-add-property').reset();
+            }
+        }
+
+        function removeProperty(index) {
+            sfx.click();
+            ianPropsState.splice(index, 1);
+            renderIanPropertiesTable();
+        }
+
+        /* ==========================================================================
+           5. THREE.JS 3D / VR SCENE PREVIEW
+           ========================================================================== */
+        let scene, camera, renderer, cubeGroup;
+        let isVRInitialized = false;
+
+        function openVRModal() {
+            sfx.click();
+            const modal = document.getElementById('modal-vr');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (!isVRInitialized) {
+                init3DScene();
+                isVRInitialized = true;
+            }
+        }
+
+        function closeVRModal() {
+            sfx.click();
+            const modal = document.getElementById('modal-vr');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function init3DScene() {
+            const container = document.getElementById('three-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0b0f19);
+
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, 8, 12);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Ambient & Directional Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xd4af37, 1.2);
+            dirLight.position.set(5, 10, 7);
+            scene.add(dirLight);
+
+            // Monopoly Board Table Base
+            const boardGeo = new THREE.BoxGeometry(10, 0.4, 10);
+            const boardMat = new THREE.MeshStandardMaterial({ color: 0x151c2c, roughness: 0.3, metalness: 0.5 });
+            const board = new THREE.Mesh(boardGeo, boardMat);
+            scene.add(board);
+
+            // Gold Trim
+            const trimGeo = new THREE.BoxGeometry(10.2, 0.2, 10.2);
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.8 });
+            const trim = new THREE.Mesh(trimGeo, trimMat);
+            trim.position.y = -0.2;
+            scene.add(trim);
+
+            // Stack of Cash / Gold Blocks in Center
+            cubeGroup = new THREE.Group();
+
+            // Bank Stacks
+            const cashGeo = new THREE.BoxGeometry(1.2, 0.6, 2);
+            const cashMat = new THREE.MeshStandardMaterial({ color: 0x00e676, roughness: 0.4 });
+
+            for (let i = 0; i < 6; i++) {
+                const stack = new THREE.Mesh(cashGeo, cashMat);
+                stack.position.set((i % 3) * 1.5 - 1.5, 0.5 + Math.floor(i / 3) * 0.7, -1);
+                cubeGroup.add(stack);
+            }
+
+            // Property Houses / Hotels
+            const houseGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+            const hotelMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e });
+            const houseMat = new THREE.MeshStandardMaterial({ color: 0x10b981 });
+
+            const hotel1 = new THREE.Mesh(houseGeo, hotelMat);
+            hotel1.position.set(-2.5, 0.6, 2);
+            cubeGroup.add(hotel1);
+
+            const house1 = new THREE.Mesh(houseGeo, houseMat);
+            house1.position.set(2.5, 0.6, 2);
+            cubeGroup.add(house1);
+
+            scene.add(cubeGroup);
+
+            // Mouse Interaction Drag logic
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+
+            container.addEventListener('mousedown', (e) => {
+                isDragging = true;
+            });
+
+            container.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaMove = {
+                        x: e.clientX - previousMousePosition.x,
+                        y: e.clientY - previousMousePosition.y
+                    };
+
+                    cubeGroup.rotation.y += deltaMove.x * 0.01;
+                    board.rotation.y += deltaMove.x * 0.01;
+                    trim.rotation.y += deltaMove.x * 0.01;
+                }
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            // Window Resize handling
+            window.addEventListener('resize', () => {
+                if (container.clientWidth > 0 && container.clientHeight > 0) {
+                    camera.aspect = container.clientWidth / container.clientHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(container.clientWidth, container.clientHeight);
+                }
+            });
+
+            // Animation Loop
+            function animate() {
+                requestAnimationFrame(animate);
+                if (!isDragging) {
+                    cubeGroup.rotation.y += 0.003;
+                    board.rotation.y += 0.003;
+                    trim.rotation.y += 0.003;
+                }
+                renderer.render(scene, camera);
+            }
+
+            animate();
+        }
+
+        /* ==========================================================================
+           6. APP INITIALIZATION
+           ========================================================================== */
+        window.onload = function() {
+            renderBankTable();
+            renderIanCashTable();
+            renderIanPropertiesTable();
+        };
+    </script>
+</body>
+</html>
